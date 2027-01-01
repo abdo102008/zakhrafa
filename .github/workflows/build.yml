@@ -18,6 +18,8 @@ jobs:
           M=kb/app/src/main
           mkdir -p $M/java/com/abdo/kb $M/res/xml $M/assets
           python3 -c 'import re;s=open("index.html",encoding="utf-8").read();w=re.search(r"const W=\"([^\"]*)\"",s).group(1);open("kb/app/src/main/assets/words.txt","w",encoding="utf-8").write(w)'
+          mkdir -p $M/res/drawable
+          echo '<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108"><path android:fillColor="#6B2FD6" android:pathData="M0,0h108v108h-108z"/><path android:fillColor="#FFFFFF" android:pathData="M18,32h72v44h-72z"/><path android:fillColor="#6B2FD6" android:pathData="M25,39h10v9h-10zM41,39h10v9h-10zM57,39h10v9h-10zM73,39h10v9h-10zM25,52h10v9h-10zM41,52h10v9h-10zM57,52h10v9h-10zM73,52h10v9h-10zM34,65h40v6h-40z"/></vector>' > $M/res/drawable/icon.xml
           cat > kb/settings.gradle <<'EOF'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
           dependencyResolutionManagement { repositories { google(); mavenCentral() } }
@@ -28,13 +30,15 @@ jobs:
           android {
             namespace 'com.abdo.kb'
             compileSdk 34
-            defaultConfig { applicationId 'com.abdo.kb'; minSdk 24; targetSdk 34; versionCode 1; versionName '1.0' }
+            defaultConfig { applicationId 'com.abdo.kb'; minSdk 24; targetSdk 34; versionCode 9; versionName '9.0' }
           }
           tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
           EOF
           cat > $M/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-            <application android:label="زخرفة عبده الشاعر">
+            <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+            <queries><intent><action android:name="android.speech.RecognitionService"/></intent></queries>
+            <application android:icon="@drawable/icon" android:label="زخرفة عبده الشاعر">
               <activity android:name=".Main" android:exported="true">
                 <intent-filter>
                   <action android:name="android.intent.action.MAIN"/>
@@ -45,6 +49,7 @@ jobs:
                 <intent-filter><action android:name="android.view.InputMethod"/></intent-filter>
                 <meta-data android:name="android.view.im" android:resource="@xml/method"/>
               </service>
+              <provider android:name=".Keyboard$Stickers" android:authorities="com.abdo.kb.stickers" android:exported="false" android:grantUriPermissions="true"/>
             </application>
           </manifest>
           EOF
@@ -53,86 +58,609 @@ jobs:
           package com.abdo.kb;
           import android.app.Activity;
           import android.content.Intent;
+          import android.graphics.Bitmap;
+          import android.graphics.BitmapFactory;
+          import android.graphics.drawable.BitmapDrawable;
+          import android.graphics.drawable.GradientDrawable;
           import android.os.Bundle;
           import android.provider.Settings;
+          import android.view.Gravity;
+          import android.view.View;
           import android.view.inputmethod.InputMethodManager;
           import android.widget.*;
+          import java.io.*;
           public class Main extends Activity {
-            @Override protected void onCreate(Bundle b) {
-              super.onCreate(b);
-              LinearLayout l = new LinearLayout(this);
+            private LinearLayout l;
+            private boolean ios, glass;
+            private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
+            private boolean get(String k, boolean d) { return getSharedPreferences("cfg", MODE_PRIVATE).getBoolean(k, d); }
+            private GradientDrawable box(int color) {
+              GradientDrawable g = new GradientDrawable();
+              g.setColor(color);
+              g.setCornerRadius(dp(ios ? 12 : 22));
+              if (glass) g.setStroke(dp(1), 0x80FFFFFF);
+              return g;
+            }
+            private void add(View v) {
+              LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+              p.setMargins(0, dp(5), 0, dp(5));
+              l.addView(v, p);
+            }
+            private TextView button(String text, boolean selected, View.OnClickListener a) {
+              TextView t = new TextView(this);
+              t.setText(selected ? "✓  " + text : text);
+              t.setTextSize(17);
+              t.setGravity(Gravity.CENTER);
+              t.setPadding(dp(12), dp(14), dp(12), dp(14));
+              int fill = selected ? (ios ? 0xFF007AFF : 0xFF7C4DFF) : ios ? (glass ? 0xB3FFFFFF : 0xFFFFFFFF) : (glass ? 0x40FFFFFF : 0xFF463878);
+              t.setTextColor(ios && !selected ? 0xFF000000 : 0xFFFFFFFF);
+              t.setBackground(box(fill));
+              t.setOnClickListener(a);
+              add(t);
+              return t;
+            }
+            private void save(String key, boolean v) {
+              getSharedPreferences("cfg", MODE_PRIVATE).edit().putBoolean(key, v).apply();
+              draw();
+            }
+            private void toast(String m) { Toast.makeText(this, m, Toast.LENGTH_SHORT).show(); }
+            private void draw() {
+              ios = get("ios", false);
+              glass = get("glass", true);
+              l = new LinearLayout(this);
               l.setOrientation(LinearLayout.VERTICAL);
-              l.setPadding(40, 60, 40, 40);
+              l.setPadding(dp(18), dp(40), dp(18), dp(24));
               TextView t = new TextView(this);
               t.setText("أهلًا بيك في برنامج عبده الشاعر\n01021446352\nTikTok: @3abdo.elshaer\nInstagram: @3abdo.elshaer");
-              t.setTextSize(22);
-              l.addView(t);
-              Button on = new Button(this);
-              on.setText("١. فعّل لوحة المفاتيح");
-              on.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)));
-              l.addView(on);
-              Button pick = new Button(this);
-              pick.setText("٢. اختار لوحة المفاتيح");
-              pick.setOnClickListener(v -> ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).showInputMethodPicker());
-              l.addView(pick);
+              t.setTextSize(18);
+              t.setGravity(Gravity.CENTER);
+              t.setTextColor(ios ? 0xFF000000 : 0xFFFFFFFF);
+              t.setPadding(dp(12), dp(16), dp(12), dp(16));
+              t.setBackground(box(ios ? 0xB3FFFFFF : 0x26FFFFFF));
+              add(t);
+              button("١. فعّل لوحة المفاتيح", false, v -> startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)));
+              button("٢. اختار لوحة المفاتيح", false, v -> ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).showInputMethodPicker());
+              button("ستايل أندرويد", !ios, v -> save("ios", false));
+              button("ستايل آيفون", ios, v -> save("ios", true));
+              button("التأثير الزجاجي", glass, v -> save("glass", !glass));
+              button("الاهتزاز عند الضغط", get("vibrate", true), v -> save("vibrate", !get("vibrate", true)));
+              button("صوت الأزرار", get("sound", false), v -> save("sound", !get("sound", false)));
+              button("صف الأرقام", get("numbers", false), v -> save("numbers", !get("numbers", false)));
+              int size = getSharedPreferences("cfg", MODE_PRIVATE).getInt("size", 0);
+              button("ارتفاع اللوحة: " + (size < 0 ? "صغير" : size > 0 ? "كبير" : "عادي"), false, v -> { getSharedPreferences("cfg", MODE_PRIVATE).edit().putInt("size", size < 0 ? 0 : size > 0 ? -6 : 6).apply(); draw(); });
+              button("اختار صورة للخلفية", false, v -> startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*"), 2));
+              button("امسح الخلفية", false, v -> { new File(getFilesDir(), "bg.jpg").delete(); draw(); });
               EditText e = new EditText(this);
               e.setHint("جرّب هنا");
-              l.addView(e);
-              setContentView(l);
+              e.setTextColor(ios ? 0xFF000000 : 0xFFFFFFFF);
+              e.setHintTextColor(0xFF888888);
+              e.setBackground(box(ios ? 0xFFFFFFFF : 0x26FFFFFF));
+              e.setPadding(dp(14), dp(14), dp(14), dp(14));
+              add(e);
+              ScrollView s = new ScrollView(this);
+              s.setFillViewport(true);
+              s.addView(l);
+              File photo = new File(getFilesDir(), "bg.jpg");
+              Bitmap pic = photo.exists() ? BitmapFactory.decodeFile(photo.getPath()) : null;
+              if (pic != null) {
+                FrameLayout frame = new FrameLayout(this);
+                ImageView image = new ImageView(this);
+                image.setImageDrawable(new BitmapDrawable(getResources(), pic));
+                image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                frame.addView(image, new FrameLayout.LayoutParams(-1, -1));
+                frame.addView(s, new FrameLayout.LayoutParams(-1, -1));
+                setContentView(frame);
+              } else {
+                s.setBackgroundColor(ios ? 0xFFD1D4DB : 0xFF140C2A);
+                setContentView(s);
+              }
+            }
+            @Override protected void onCreate(Bundle b) {
+              super.onCreate(b);
+              requestPermissions(new String[]{"android.permission.RECORD_AUDIO"}, 1);
+              draw();
+            }
+            @Override protected void onActivityResult(int request, int result, Intent data) {
+              if (request != 2 || result != RESULT_OK || data == null) return;
+              try {
+                BitmapFactory.Options o = new BitmapFactory.Options();
+                o.inJustDecodeBounds = true;
+                try (InputStream in = getContentResolver().openInputStream(data.getData())) { BitmapFactory.decodeStream(in, null, o); }
+                o.inSampleSize = Math.max(1, Math.max(o.outWidth, o.outHeight) / 1200);
+                o.inJustDecodeBounds = false;
+                Bitmap pic;
+                try (InputStream in = getContentResolver().openInputStream(data.getData())) { pic = BitmapFactory.decodeStream(in, null, o); }
+                try (OutputStream out = new FileOutputStream(new File(getFilesDir(), "bg.jpg"))) { pic.compress(Bitmap.CompressFormat.JPEG, 90, out); }
+                draw();
+                toast("الخلفية اتحفظت");
+              } catch (Exception e) {
+                toast("الصورة ما نفعتش");
+              }
             }
           }
           EOF
           cat > $M/java/com/abdo/kb/Keyboard.java <<'EOF'
           package com.abdo.kb;
+          import android.graphics.drawable.GradientDrawable;
           import android.inputmethodservice.InputMethodService;
-          import android.view.KeyEvent;
-          import android.view.View;
-          import android.view.inputmethod.InputMethodManager;
+          import android.os.Handler;
+          import android.os.Looper;
+          import android.text.InputType;
+          import android.view.*;
+          import android.view.inputmethod.*;
           import android.widget.*;
           import java.io.*;
+          import android.content.Intent;
+          import android.content.SharedPreferences;
+          import android.content.pm.PackageManager;
+          import android.os.Bundle;
+          import android.speech.*;
           public class Keyboard extends InputMethodService {
-            private String deco(String ar, String en) {
-              StringBuilder s = new StringBuilder("الــ");
-              for (char c : en.toUpperCase(java.util.Locale.ROOT).toCharArray()) {
-                if (c >= 'A' && c <= 'Z') s.appendCodePoint(0x1D468 + c - 'A'); else s.append(c);
+            private LinearLayout root;
+            private boolean ios, glass = true;
+            private String mode = "ar";
+            private boolean caps, fancy;
+            private final Handler handler = new Handler(Looper.getMainLooper());
+            private Runnable repeat;
+            private LinearLayout bar;
+            private boolean secret;
+            private SpeechRecognizer speech;
+            private static final String AR = "في من على إلى عن مع أنا انت إنت هو هي احنا ده دي كده ليه ازاي إزاي فين امتى عايز عاوز كويس تمام ماشي شكرا الله الحمد لله ان شاء السلام عليكم صباح مساء الخير النور حبيبي يا لا أيوه دلوقتي بكرة النهاردة امبارح خلاص طيب بس كمان أوي قوي شوية حاجة مفيش فيه عشان علشان لسه برضه إيه ايه أخبارك ازيك عامل وحشتني مبروك";
+            private static final String EN = "the and you that for are with this have from not but what all were when your can there use how each which she will other about out many then them these some her would make like him into time has look more write see number way could people than first water been call who its now find long down day did get come made may part hello thanks please good morning night love friend yes okay sorry";
+            private String current() {
+              InputConnection c = getCurrentInputConnection();
+              CharSequence t = c == null ? null : c.getTextBeforeCursor(30, 0);
+              if (t == null) return "";
+              int i = t.length();
+              while (i > 0 && (Character.isLetter(t.charAt(i - 1)) || Character.getType(t.charAt(i - 1)) == Character.NON_SPACING_MARK)) i--;
+              return t.subSequence(i, t.length()).toString();
+            }
+            private SharedPreferences learned() { return getSharedPreferences("learned", MODE_PRIVATE); }
+            private void learn() {
+              String w = current();
+              if (!secret && w.length() > 1) learned().edit().putInt(w, learned().getInt(w, 0) + 1).apply();
+            }
+            private static boolean near(String a, String b) {
+              if (Math.abs(a.length() - b.length()) > 1) return false;
+              int i = 0;
+              while (i < a.length() && i < b.length() && a.charAt(i) == b.charAt(i)) i++;
+              if (a.length() == b.length()) return i < a.length() && a.substring(i + 1).equals(b.substring(i + 1));
+              return a.length() > b.length() ? a.substring(i + 1).equals(b.substring(i)) : b.substring(i + 1).equals(a.substring(i));
+            }
+            private void small(String label, float weight, Runnable action) {
+              TextView t = key(bar, label, weight, action);
+              LinearLayout.LayoutParams p = (LinearLayout.LayoutParams) t.getLayoutParams();
+              p.height = dp(34);
+              p.setMargins(dp(2), dp(3), dp(2), dp(3));
+              t.setTextSize(14);
+            }
+            private void tools() {
+              small("✨ زخرفة", 2, () -> go("words"));
+              small(fancy ? "𝑨 ✓" : "𝑨", 1, () -> { fancy = !fancy; render(); });
+              small("😀", 1, () -> go("emoji"));
+              small("🏷", 1, () -> go("stickers"));
+              small("🎤", 1, () -> voice());
+              small("📋", 1, () -> go("clip"));
+              small("⚙", 1, () -> startActivity(new Intent(this, Main.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
+              small("⌨", 1, () -> ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).showInputMethodPicker());
+            }
+            private void suggest() {
+              if (bar == null) return;
+              bar.removeAllViews();
+              String w = current();
+              if (secret || w.isEmpty() || !(mode.equals("ar") || mode.equals("en"))) { tools(); return; }
+            String low = w.toLowerCase(java.util.Locale.ROOT);
+              java.util.Set<String> all = new java.util.LinkedHashSet<>();
+              java.util.Map<String, ?> mine = learned().getAll();
+              all.addAll(mine.keySet());
+              for (String x : split(mode.equals("ar") ? AR : EN)) all.add(x);
+              java.util.List<String> out = new java.util.ArrayList<>();
+              for (String x : all) if (x.toLowerCase(java.util.Locale.ROOT).startsWith(low) && !x.equals(w)) out.add(x);
+              out.sort((x, y) -> count(mine, y) - count(mine, x));
+              if (w.length() > 2) for (String x : all) if (!out.contains(x) && near(low, x)) out.add(x);
+              if (out.isEmpty()) tools();
+              for (int i = 0; i < Math.min(3, out.size()); i++) {
+                String x = out.get(i);
+                small(x, 1, () -> {
+                  InputConnection c = getCurrentInputConnection();
+                  if (c == null) return;
+                  c.deleteSurroundingText(current().length(), 0);
+                  c.commitText(x + " ", 1);
+                });
               }
-              return s.append("ــ").append(ar.startsWith("ال") ? ar.substring(2) : ar).toString();
             }
-            private Button key(String text, View.OnClickListener a) {
-              Button b = new Button(this);
-              b.setText(text);
-              b.setAllCaps(false);
-              b.setOnClickListener(a);
-              b.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
-              return b;
+            private static int count(java.util.Map<String, ?> m, String k) {
+              Object o = m.get(k);
+              return o instanceof Integer ? (Integer) o : 0;
             }
-            @Override public View onCreateInputView() {
-              LinearLayout root = new LinearLayout(this);
-              root.setOrientation(LinearLayout.VERTICAL);
-              root.setBackgroundColor(0xFF221640);
+            private void toast(String m) { Toast.makeText(this, m, Toast.LENGTH_SHORT).show(); }
+            private void voice() {
+              if (checkSelfPermission("android.permission.RECORD_AUDIO") != PackageManager.PERMISSION_GRANTED) { toast("افتح البرنامج واسمح بالميكروفون"); return; }
+              if (!SpeechRecognizer.isRecognitionAvailable(this)) { toast("الكتابة بالصوت مش متاحة على الموبايل ده"); return; }
+              if (speech != null) speech.destroy();
+              speech = SpeechRecognizer.createSpeechRecognizer(this);
+              speech.setRecognitionListener(new RecognitionListener() {
+                @Override public void onResults(Bundle b) {
+                  java.util.ArrayList<String> r = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                  if (r != null && !r.isEmpty()) type(r.get(0) + " ");
+                }
+                @Override public void onError(int e) { toast("ما سمعتش كويس، جرّب تاني"); }
+                @Override public void onReadyForSpeech(Bundle b) { toast("اتكلم دلوقتي"); }
+                @Override public void onBeginningOfSpeech() {}
+                @Override public void onRmsChanged(float v) {}
+                @Override public void onBufferReceived(byte[] d) {}
+                @Override public void onEndOfSpeech() {}
+                @Override public void onPartialResults(Bundle b) {}
+                @Override public void onEvent(int t, Bundle b) {}
+              });
+              Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+              i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+              i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, mode.equals("en") ? "en-US" : "ar-EG");
+              speech.startListening(i);
+            }
+            @Override public void onUpdateSelection(int a, int b, int c, int d, int e, int f) {
+              super.onUpdateSelection(a, b, c, d, e, f);
+              suggest();
+            }
+            private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
+            private void type(String s) {
+              InputConnection c = getCurrentInputConnection();
+              if (c != null) c.commitText(s, 1);
+            }
+            private String style(String s) {
+              StringBuilder b = new StringBuilder();
+              for (char c : s.toCharArray()) {
+                if (c >= 'A' && c <= 'Z') b.appendCodePoint(0x1D468 + c - 'A');
+                else if (c >= 'a' && c <= 'z') b.appendCodePoint(0x1D482 + c - 'a');
+                else b.append(c);
+              }
+              return b.toString();
+            }
+            private TextView key(LinearLayout row, String label, float weight, Runnable action) {
+              TextView t = new TextView(this);
+              t.setText(label);
+              t.setTextSize(label.length() > 3 ? 15 : 21);
+              t.setTextColor(0xFFFFFFFF);
+              t.setGravity(Gravity.CENTER);
+              boolean enter = label.equals("⏎");
+              boolean special = java.util.Arrays.asList("⌫", "⇧", "⬆", "؟123", "أبج", "🌐 EN", "🌐 ع", "✨ زخرفة", "𝑨", "𝑨 ✓", "😀", "🏷", "🎤", "⌨", "📋", "⚙").contains(label);
+              int fill;
+              if (ios) fill = enter ? 0xFF007AFF : special ? (glass ? 0x99AEB3BE : 0xFFAEB3BE) : (glass ? 0xB3FFFFFF : 0xFFFFFFFF);
+              else fill = enter ? (glass ? 0xB37C4DFF : 0xFF7C4DFF) : special ? (glass ? 0x26FFFFFF : 0xFF2C2250) : (glass ? 0x40FFFFFF : 0xFF463878);
+              float radius = dp(ios ? 7 : 16);
+              GradientDrawable g = new GradientDrawable();
+              g.setColor(fill);
+              g.setCornerRadius(radius);
+              if (glass) g.setStroke(dp(1), 0x80FFFFFF);
+              if (ios && !enter) t.setTextColor(0xFF000000);
+              GradientDrawable down = new GradientDrawable();
+              down.setColor(ios ? 0xFF8E95A3 : 0xCC9E7BFF);
+              down.setCornerRadius(radius);
+              android.graphics.drawable.StateListDrawable states = new android.graphics.drawable.StateListDrawable();
+              states.addState(new int[]{android.R.attr.state_pressed}, down);
+              states.addState(new int[]{}, g);
+              t.setBackground(states);
+              t.setOnClickListener(v -> { android.content.SharedPreferences o = getSharedPreferences("cfg", MODE_PRIVATE); if (o.getBoolean("vibrate", true)) v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); if (o.getBoolean("sound", false)) ((android.media.AudioManager) getSystemService(AUDIO_SERVICE)).playSoundEffect(android.media.AudioManager.FX_KEYPRESS_STANDARD, 1f); action.run(); });
+              LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp((ios ? 44 : 46) + getSharedPreferences("cfg", MODE_PRIVATE).getInt("size", 0)), weight);
+              p.setMargins(dp(2), dp(4), dp(2), dp(4));
+              row.addView(t, p);
+              return t;
+            }
+            private LinearLayout row(LinearLayout parent) {
+              LinearLayout r = new LinearLayout(this);
+              parent.addView(r);
+              return r;
+            }
+            private void letters(LinearLayout r, String[] keys) {
+              for (String k : keys) {
+                String s = caps && mode.equals("en") ? k.toUpperCase(java.util.Locale.ROOT) : k;
+                TextView t = key(r, s, 1, () -> {
+                  type(fancy ? style(s) : s);
+                  if (caps) { caps = false; render(); }
+                });
+                String alt = alternates(s);
+                if (alt != null) t.setOnLongClickListener(v -> { bar.removeAllViews(); for (String x : split(alt)) small(x, 1, () -> { type(x); suggest(); }); return true; });
+              }
+            }
+            private static String alternates(String k) {
+              switch (k) {
+                case "ا": return "أ إ آ";
+                case "ل": return "لا لأ لإ";
+                case "ي": return "ئ ى";
+                case "و": return "ؤ";
+                case "ه": return "ة";
+                case "ض": return "َ ُ ِ ّ ْ ً";
+                default: return null;
+              }
+            }
+            private void backspace(LinearLayout r) {
+              TextView t = key(r, "⌫", 1.5f, () -> {});
+              t.setOnTouchListener((v, e) -> {
+                v.setPressed(e.getAction() == MotionEvent.ACTION_DOWN || e.getAction() == MotionEvent.ACTION_MOVE);
+                if (e.getAction() == MotionEvent.ACTION_DOWN) {
+                  stop();
+                  repeat = new Runnable() {
+                    boolean first = true;
+                    @Override public void run() {
+                      sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
+                      handler.postDelayed(this, first ? 400 : 60);
+                      first = false;
+                    }
+                  };
+                  repeat.run();
+                } else if (e.getAction() == MotionEvent.ACTION_UP || e.getAction() == MotionEvent.ACTION_CANCEL) stop();
+                return true;
+              });
+            }
+            private void stop() { if (repeat != null) handler.removeCallbacks(repeat); }
+            private void go(String m) { mode = m; caps = false; render(); }
+            private static String[] split(String s) { return s.split(" "); }
+            private void panel(String[] items, int perRow) {
               LinearLayout list = new LinearLayout(this);
               list.setOrientation(LinearLayout.VERTICAL);
+              LinearLayout r = null;
+              for (int i = 0; i < items.length; i++) {
+                if (i % perRow == 0) r = row(list);
+                String s = items[i];
+                key(r, s, 1, () -> type(s));
+              }
+              ScrollView scroll = new ScrollView(this);
+              scroll.addView(list);
+              root.addView(scroll, new LinearLayout.LayoutParams(-1, dp(ios ? 156 : 162)));
+            }
+            private String[] words() {
               try (BufferedReader r = new BufferedReader(new InputStreamReader(getAssets().open("words.txt"), "UTF-8"))) {
-                LinearLayout row = null;
-                int i = 0;
+                java.util.List<String> out = new java.util.ArrayList<>();
                 for (String item : r.readLine().split(",")) {
                   String[] p = item.split(":");
                   if (p.length != 2) continue;
-                  if (i++ % 2 == 0) { row = new LinearLayout(this); list.addView(row); }
-                  String word = deco(p[0], p[1]);
-                  row.addView(key(word, v -> getCurrentInputConnection().commitText(word + " ", 1)));
+                  String ar = p[0].startsWith("ال") ? p[0].substring(2) : p[0];
+                  out.add("الــ" + style(p[1].toUpperCase(java.util.Locale.ROOT)) + "ــ" + ar);
                 }
-              } catch (IOException ignored) { }
+                return out.toArray(new String[0]);
+              } catch (IOException e) { return new String[0]; }
+            }
+            private boolean cfg(String k) { return getSharedPreferences("cfg", MODE_PRIVATE).getBoolean(k, false); }
+            private void render() {
+              stop();
+              android.content.SharedPreferences cfg = getSharedPreferences("cfg", MODE_PRIVATE);
+              ios = cfg.getBoolean("ios", false);
+              glass = cfg.getBoolean("glass", true);
+              File photo = new File(getFilesDir(), "bg.jpg");
+              android.graphics.Bitmap pic = photo.exists() ? android.graphics.BitmapFactory.decodeFile(photo.getPath()) : null;
+              if (pic != null) root.setBackground(new Photo(pic));
+              else root.setBackgroundColor(ios ? 0xFFD1D4DB : 0xFF140C2A);
+              root.removeAllViews();
+              bar = row(root);
+              suggest();
+              if (mode.equals("clip")) clipboard();
+              else if (mode.equals("stickers")) stickers();
+              else if (mode.equals("words")) panel(words(), 2);
+              else if (mode.equals("emoji")) emoji();
+              else {
+                if (mode.equals("sym")) {
+                  letters(row(root), split("1 2 3 4 5 6 7 8 9 0"));
+                  letters(row(root), split("@ # $ _ & - + ( ) /"));
+                  LinearLayout r = row(root);
+                  letters(r, split("* \" : ! ؟ ، % ="));
+                  backspace(r);
+                  } else if (mode.equals("en")) {
+                  if (cfg("numbers")) letters(row(root), split("1 2 3 4 5 6 7 8 9 0"));
+                  letters(row(root), split("q w e r t y u i o p"));
+                  letters(row(root), split("a s d f g h j k l"));
+                  LinearLayout r = row(root);
+                  key(r, caps ? "⬆" : "⇧", 1.5f, () -> { caps = !caps; render(); });
+                  letters(r, split("z x c v b n m"));
+                  backspace(r);
+                } else {
+                  if (cfg("numbers")) letters(row(root), split("١ ٢ ٣ ٤ ٥ ٦ ٧ ٨ ٩ ٠"));
+                  letters(row(root), split("ض ص ث ق ف غ ع ه خ ح ج"));
+                  letters(row(root), split("ش س ي ب ل ا ت ن م ك ط"));
+                  LinearLayout r = row(root);
+                  letters(r, split("ذ ء ؤ ر ى ة و ز ظ د"));
+                  backspace(r);
+                }
+              }
+              LinearLayout b = row(root);
+              boolean ar = mode.equals("ar");
+              key(b, mode.equals("sym") ? "أبج" : "؟123", 1.5f, () -> go(mode.equals("sym") ? "ar" : "sym"));
+              key(b, ar ? "🌐 EN" : "🌐 ع", 1.5f, () -> go(ar ? "en" : "ar"));
+              key(b, ar ? "،" : ",", 1, () -> { learn(); type(ar ? "،" : ","); });
+              key(b, ar ? "العربية" : "space", 4, () -> { learn(); type(" "); });
+              key(b, ".", 1, () -> { learn(); type("."); });
+              key(b, "⏎", 1.5f, () -> { learn(); sendKeyChar('\n'); });
+            }
+            private void keepClip() {
+              android.content.ClipboardManager m = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+              android.content.ClipData d = m.getPrimaryClip();
+              if (d == null || d.getItemCount() == 0) return;
+              android.os.PersistableBundle extra = d.getDescription().getExtras();
+              if (extra != null && extra.getBoolean("android.content.extra.IS_SENSITIVE")) return;
+              CharSequence text = d.getItemAt(0).getText();
+              if (text == null || text.toString().trim().isEmpty()) return;
+              java.util.List<String> all = clips();
+              all.remove(text.toString());
+              all.add(0, text.toString());
+              org.json.JSONArray out = new org.json.JSONArray(all.subList(0, Math.min(10, all.size())));
+              getSharedPreferences("clips", MODE_PRIVATE).edit().putString("list", out.toString()).apply();
+            }
+            private java.util.List<String> clips() {
+              java.util.List<String> all = new java.util.ArrayList<>();
+              try {
+                org.json.JSONArray a = new org.json.JSONArray(getSharedPreferences("clips", MODE_PRIVATE).getString("list", "[]"));
+                for (int i = 0; i < a.length(); i++) all.add(a.getString(i));
+              } catch (org.json.JSONException ignored) { }
+              return all;
+            }
+            private void clipboard() {
+              keepClip();
+              LinearLayout list = new LinearLayout(this);
+              list.setOrientation(LinearLayout.VERTICAL);
+              java.util.List<String> all = clips();
+              if (all.isEmpty()) key(row(list), "الحافظة فاضية", 1, () -> {});
+              for (String x : all) {
+                String label = x.replace('\n', ' ');
+                if (label.length() > 35) label = label.substring(0, 35) + "…";
+                key(row(list), label, 1, () -> type(x));
+              }
+              if (!all.isEmpty()) key(row(list), "مسح السجل", 1, () -> { getSharedPreferences("clips", MODE_PRIVATE).edit().clear().apply(); android.content.ClipboardManager m = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE); if (android.os.Build.VERSION.SDK_INT >= 28) m.clearPrimaryClip(); render(); });
               ScrollView scroll = new ScrollView(this);
               scroll.addView(list);
-              root.addView(scroll, new LinearLayout.LayoutParams(-1, (int) (220 * getResources().getDisplayMetrics().density)));
-              LinearLayout bottom = new LinearLayout(this);
-              bottom.addView(key("🌐", v -> ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).showInputMethodPicker()));
-              bottom.addView(key("مسافة", v -> getCurrentInputConnection().commitText(" ", 1)));
-              bottom.addView(key("⌫", v -> sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)));
-              bottom.addView(key("⏎", v -> sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)));
-              root.addView(bottom);
+              root.addView(scroll, new LinearLayout.LayoutParams(-1, dp(ios ? 156 : 162)));
+            }
+            private int emojiTab;
+            private void emoji() {
+              int[][] ranges = {
+                {0x1F600, 0x1F64F, 0x1F90C, 0x1F9FF, 0x1F440, 0x1F4A9},
+                {0x1F400, 0x1F43F, 0x1F330, 0x1F37F, 0x1F300, 0x1F32F},
+                {0x1F380, 0x1F3FF},
+                {0x1F680, 0x1F6FF, 0x1F5FA, 0x1F5FF},
+                {0x1F4AA, 0x1F5F9, 0x1FA70, 0x1FAFF},
+                {0x2300, 0x23FF, 0x2600, 0x27BF, 0x2B00, 0x2BFF},
+                {}
+              };
+              String[] icons = {"😀", "🐶", "⚽", "🚗", "💡", "❤", "🏁"};
+              LinearLayout tabs = row(root);
+              for (int i = 0; i < icons.length; i++) {
+                int n = i;
+                TextView t = key(tabs, icons[i], 1, () -> { emojiTab = n; render(); });
+                t.getLayoutParams().height = dp(30);
+              }
+              android.graphics.Paint paint = new android.graphics.Paint();
+              java.util.List<String> all = new java.util.ArrayList<>();
+              int[] r = ranges[emojiTab];
+              for (int i = 0; i < r.length; i += 2) {
+                for (int c = r[i]; c <= r[i + 1]; c++) {
+                  String e = new String(Character.toChars(c));
+                  if (c < 0x1F000) e += "\uFE0F";
+                  if (Character.isDefined(c) && paint.hasGlyph(e)) all.add(e);
+                }
+              }
+              if (r.length == 0) {
+                for (int x = 0x1F1E6; x <= 0x1F1FF; x++) {
+                  for (int z = 0x1F1E6; z <= 0x1F1FF; z++) {
+                    String e = new String(Character.toChars(x)) + new String(Character.toChars(z));
+                    if (paint.hasGlyph(e)) all.add(e);
+                  }
+                }
+              }
+              GridView grid = new GridView(this);
+              grid.setNumColumns(8);
+              grid.setAdapter(new ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, all) {
+                @Override public View getView(int p, View old, ViewGroup parent) {
+                  TextView t = (TextView) super.getView(p, old, parent);
+                  t.setTextSize(25);
+                  t.setPadding(0, dp(6), 0, dp(6));
+                  t.setGravity(Gravity.CENTER);
+                  return t;
+                }
+              });
+              grid.setOnItemClickListener((g, v, p, id) -> type(all.get(p)));
+              root.addView(grid, new LinearLayout.LayoutParams(-1, dp(ios ? 124 : 130)));
+            }
+            private void stickers() {
+              LinearLayout list = new LinearLayout(this);
+              list.setOrientation(LinearLayout.VERTICAL);
+              String[] all = {"صباح الفل 🌼", "مساء الورد 🌹", "حبيبي ❤", "تسلم 🙏", "مبروك 🎉", "كل سنة وانت طيب 🎂", "وحشتني 🥺", "عاش يا بطل 💪", "ههههههه 😂", "تمام يا باشا 👌", "أنا جاي 🏃", "تصبح على خير 🌙"};
+              LinearLayout r = null;
+              for (int i = 0; i < all.length; i++) {
+                if (i % 2 == 0) r = row(list);
+                String text = all[i];
+                int n = i;
+                key(r, text, 1, () -> sendSticker(text, n));
+              }
+              ScrollView scroll = new ScrollView(this);
+              scroll.addView(list);
+              root.addView(scroll, new LinearLayout.LayoutParams(-1, dp(ios ? 156 : 162)));
+            }
+            private void sendSticker(String text, int n) {
+              InputConnection c = getCurrentInputConnection();
+              EditorInfo info = getCurrentInputEditorInfo();
+              String mime = null;
+              if (android.os.Build.VERSION.SDK_INT >= 25 && info != null && info.contentMimeTypes != null) {
+                for (String want : new String[]{"image/webp.wasticker", "image/png"}) {
+                  for (String m : info.contentMimeTypes) {
+                    if (mime == null && android.content.ClipDescription.compareMimeTypes(want, m)) mime = want;
+                  }
+                }
+              }
+              if (c == null || mime == null) { toast("المكان ده مش بيقبل ملصقات، جرّب في شات"); return; }
+              boolean webp = mime.startsWith("image/webp");
+              android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(512, 512, android.graphics.Bitmap.Config.ARGB_8888);
+              android.graphics.Canvas canvas = new android.graphics.Canvas(bmp);
+              android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+              int[] colors = {0xFF6B2FD6, 0xFFD6336C, 0xFF0F8A6C, 0xFFD9730D};
+              paint.setColor(colors[n % colors.length]);
+              canvas.drawRoundRect(16, 130, 496, 382, 70, 70, paint);
+              paint.setColor(0xFFFFFFFF);
+              paint.setTextAlign(android.graphics.Paint.Align.CENTER);
+              paint.setFakeBoldText(true);
+              paint.setTextSize(58);
+              float wide = paint.measureText(text);
+              if (wide > 440) paint.setTextSize(58 * 440 / wide);
+              canvas.drawText(text, 256, 276, paint);
+              String name = n + (webp ? ".webp" : ".png");
+              try (FileOutputStream out = new FileOutputStream(new File(getCacheDir(), name))) {
+                bmp.compress(webp ? android.graphics.Bitmap.CompressFormat.WEBP : android.graphics.Bitmap.CompressFormat.PNG, 95, out);
+              } catch (IOException e) { toast("الملصق ما اتعملش"); return; }
+              android.net.Uri uri = android.net.Uri.parse("content://com.abdo.kb.stickers/" + name);
+              InputContentInfo content = new InputContentInfo(uri, new android.content.ClipDescription(text, new String[]{mime}));
+              if (!c.commitContent(content, InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null)) toast("الملصق ما اتبعتش");
+            }
+            public static class Stickers extends android.content.ContentProvider {
+              private File file(android.net.Uri u) { return new File(getContext().getCacheDir(), u.getLastPathSegment()); }
+              @Override public boolean onCreate() { return true; }
+              @Override public String getType(android.net.Uri u) { return u.toString().endsWith(".webp") ? "image/webp" : "image/png"; }
+              @Override public android.os.ParcelFileDescriptor openFile(android.net.Uri u, String m) throws FileNotFoundException {
+                return android.os.ParcelFileDescriptor.open(file(u), android.os.ParcelFileDescriptor.MODE_READ_ONLY);
+              }
+              @Override public android.database.Cursor query(android.net.Uri u, String[] p, String s, String[] a, String o) {
+                android.database.MatrixCursor m = new android.database.MatrixCursor(new String[]{"_display_name", "_size"});
+                m.addRow(new Object[]{u.getLastPathSegment(), file(u).length()});
+                return m;
+              }
+              @Override public android.net.Uri insert(android.net.Uri u, android.content.ContentValues v) { return null; }
+              @Override public int delete(android.net.Uri u, String s, String[] a) { return 0; }
+              @Override public int update(android.net.Uri u, android.content.ContentValues v, String s, String[] a) { return 0; }
+            }
+            private static class Photo extends android.graphics.drawable.Drawable {
+              private final android.graphics.Bitmap b;
+              Photo(android.graphics.Bitmap bitmap) { b = bitmap; }
+              @Override public void draw(android.graphics.Canvas c) {
+                android.graphics.Rect r = getBounds();
+                float k = Math.max((float) r.width() / b.getWidth(), (float) r.height() / b.getHeight());
+                float w = b.getWidth() * k, h = b.getHeight() * k;
+                c.save();
+                c.clipRect(r);
+                c.drawBitmap(b, null, new android.graphics.RectF(r.centerX() - w / 2, r.centerY() - h / 2, r.centerX() + w / 2, r.centerY() + h / 2), new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG));
+                c.drawColor(0x33000000);
+                c.restore();
+              }
+              @Override public void setAlpha(int a) {}
+              @Override public void setColorFilter(android.graphics.ColorFilter f) {}
+              @Override public int getOpacity() { return android.graphics.PixelFormat.OPAQUE; }
+            }
+            @Override public View onCreateInputView() {
+              root = new LinearLayout(this);
+              root.setOrientation(LinearLayout.VERTICAL);
+              root.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+              root.setPadding(dp(2), dp(3), dp(2), dp(6));
+              render();
               return root;
+            }
+            @Override public void onStartInputView(EditorInfo info, boolean restarting) {
+              super.onStartInputView(info, restarting);
+              int c = info.inputType & InputType.TYPE_MASK_CLASS;
+              int v = info.inputType & InputType.TYPE_MASK_VARIATION;
+              secret = (c == InputType.TYPE_CLASS_TEXT && (v == InputType.TYPE_TEXT_VARIATION_PASSWORD || v == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD || v == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)) || (c == InputType.TYPE_CLASS_NUMBER && v == InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+              suggest();
+              if (c == InputType.TYPE_CLASS_NUMBER || c == InputType.TYPE_CLASS_PHONE) go("sym");
+              else render();
+            }
+            @Override public void onFinishInputView(boolean finishing) {
+              stop();
+              if (speech != null) { speech.destroy(); speech = null; }
+              super.onFinishInputView(finishing);
             }
           }
           EOF
