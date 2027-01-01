@@ -1,0 +1,144 @@
+name: Build Keyboard APK
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Create project
+        run: |
+          M=kb/app/src/main
+          mkdir -p $M/java/com/abdo/kb $M/res/xml $M/assets
+          python3 -c 'import re;s=open("index.html",encoding="utf-8").read();w=re.search(r"const W=\"([^\"]*)\"",s).group(1);open("kb/app/src/main/assets/words.txt","w",encoding="utf-8").write(w)'
+          cat > kb/settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          include ':app'
+          EOF
+          cat > kb/app/build.gradle <<'EOF'
+          plugins { id 'com.android.application' version '8.5.2' }
+          android {
+            namespace 'com.abdo.kb'
+            compileSdk 34
+            defaultConfig { applicationId 'com.abdo.kb'; minSdk 24; targetSdk 34; versionCode 1; versionName '1.0' }
+          }
+          tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+          EOF
+          cat > $M/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <application android:label="زخرفة عبده الشاعر">
+              <activity android:name=".Main" android:exported="true">
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN"/>
+                  <category android:name="android.intent.category.LAUNCHER"/>
+                </intent-filter>
+              </activity>
+              <service android:name=".Keyboard" android:exported="true" android:permission="android.permission.BIND_INPUT_METHOD">
+                <intent-filter><action android:name="android.view.InputMethod"/></intent-filter>
+                <meta-data android:name="android.view.im" android:resource="@xml/method"/>
+              </service>
+            </application>
+          </manifest>
+          EOF
+          echo '<input-method xmlns:android="http://schemas.android.com/apk/res/android"/>' > $M/res/xml/method.xml
+          cat > $M/java/com/abdo/kb/Main.java <<'EOF'
+          package com.abdo.kb;
+          import android.app.Activity;
+          import android.content.Intent;
+          import android.os.Bundle;
+          import android.provider.Settings;
+          import android.view.inputmethod.InputMethodManager;
+          import android.widget.*;
+          public class Main extends Activity {
+            @Override protected void onCreate(Bundle b) {
+              super.onCreate(b);
+              LinearLayout l = new LinearLayout(this);
+              l.setOrientation(LinearLayout.VERTICAL);
+              l.setPadding(40, 60, 40, 40);
+              TextView t = new TextView(this);
+              t.setText("أهلًا بيك في برنامج عبده الشاعر\n01021446352\nTikTok: @3abdo.elshaer\nInstagram: @3abdo.elshaer");
+              t.setTextSize(22);
+              l.addView(t);
+              Button on = new Button(this);
+              on.setText("١. فعّل لوحة المفاتيح");
+              on.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)));
+              l.addView(on);
+              Button pick = new Button(this);
+              pick.setText("٢. اختار لوحة المفاتيح");
+              pick.setOnClickListener(v -> ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).showInputMethodPicker());
+              l.addView(pick);
+              EditText e = new EditText(this);
+              e.setHint("جرّب هنا");
+              l.addView(e);
+              setContentView(l);
+            }
+          }
+          EOF
+          cat > $M/java/com/abdo/kb/Keyboard.java <<'EOF'
+          package com.abdo.kb;
+          import android.inputmethodservice.InputMethodService;
+          import android.view.KeyEvent;
+          import android.view.View;
+          import android.view.inputmethod.InputMethodManager;
+          import android.widget.*;
+          import java.io.*;
+          public class Keyboard extends InputMethodService {
+            private String deco(String ar, String en) {
+              StringBuilder s = new StringBuilder("الــ");
+              for (char c : en.toUpperCase(java.util.Locale.ROOT).toCharArray()) {
+                if (c >= 'A' && c <= 'Z') s.appendCodePoint(0x1D468 + c - 'A'); else s.append(c);
+              }
+              return s.append("ــ").append(ar.startsWith("ال") ? ar.substring(2) : ar).toString();
+            }
+            private Button key(String text, View.OnClickListener a) {
+              Button b = new Button(this);
+              b.setText(text);
+              b.setAllCaps(false);
+              b.setOnClickListener(a);
+              b.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+              return b;
+            }
+            @Override public View onCreateInputView() {
+              LinearLayout root = new LinearLayout(this);
+              root.setOrientation(LinearLayout.VERTICAL);
+              root.setBackgroundColor(0xFF221640);
+              LinearLayout list = new LinearLayout(this);
+              list.setOrientation(LinearLayout.VERTICAL);
+              try (BufferedReader r = new BufferedReader(new InputStreamReader(getAssets().open("words.txt"), "UTF-8"))) {
+                LinearLayout row = null;
+                int i = 0;
+                for (String item : r.readLine().split(",")) {
+                  String[] p = item.split(":");
+                  if (p.length != 2) continue;
+                  if (i++ % 2 == 0) { row = new LinearLayout(this); list.addView(row); }
+                  String word = deco(p[0], p[1]);
+                  row.addView(key(word, v -> getCurrentInputConnection().commitText(word + " ", 1)));
+                }
+              } catch (IOException ignored) { }
+              ScrollView scroll = new ScrollView(this);
+              scroll.addView(list);
+              root.addView(scroll, new LinearLayout.LayoutParams(-1, (int) (220 * getResources().getDisplayMetrics().density)));
+              LinearLayout bottom = new LinearLayout(this);
+              bottom.addView(key("🌐", v -> ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).showInputMethodPicker()));
+              bottom.addView(key("مسافة", v -> getCurrentInputConnection().commitText(" ", 1)));
+              bottom.addView(key("⌫", v -> sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)));
+              bottom.addView(key("⏎", v -> sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)));
+              root.addView(bottom);
+              return root;
+            }
+          }
+          EOF
+      - name: Build
+        run: gradle -p kb assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: abdo-keyboard
+          path: kb/app/build/outputs/apk/debug/app-debug.apk
