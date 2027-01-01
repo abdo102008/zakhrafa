@@ -14,12 +14,18 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Create project
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
         run: |
+          test -n "$SIGNING_KEY" || { echo "::error::SIGNING_KEY secret is missing"; exit 1; }
           M=kb/app/src/main
           mkdir -p $M/java/com/abdo/kb $M/res/xml $M/assets
-          python3 -c 'import re;s=open("index.html",encoding="utf-8").read();w=re.search(r"const W=\"([^\"]*)\"",s).group(1);open("kb/app/src/main/assets/words.txt","w",encoding="utf-8").write(w)'
+          cat > $M/assets/words.txt <<'EOF'
+          كيف:Kif,بوس:Boss,ملك:King,ملكة:Queen,حب:Love,قلب:Heart,روح:Soul,عشق:Passion,أمل:Hope,حلم:Dream,قمر:Moon,شمس:Sun,نجم:Star,سما:Sky,بحر:Sea,ورد:Rose,زهرة:Flower,فراشة:Butterfly,أسد:Lion,نمر:Tiger,ذئب:Wolf,صقر:Falcon,نسر:Eagle,حصان:Horse,غزال:Deer,قطة:Cat,دب:Bear,تنين:Dragon,ثعلب:Fox,فهد:Panther,زعيم:Leader,كبير:Big,معلم:Master,باشا:Pasha,برنس:Prince,أميرة:Princess,إمبراطور:Emperor,سلطان:Sultan,قائد:Chief,بطل:Hero,أسطورة:Legend,وحش:Beast,جامد:Strong,فنان:Artist,نجمة:Starlet,قناص:Sniper,محارب:Warrior,فارس:Knight,صياد:Hunter,ساحر:Wizard,شبح:Ghost,ملاك:Angel,شيطان:Devil,جوكر:Joker,كابتن:Captain,دكتور:Doctor,مهندس:Engineer,طيار:Pilot,كاتب:Writer,شاعر:Poet,جميل:Nice,حلو:Sweet,قوي:Power,سريع:Fast,هادي:Calm,ذكي:Smart,طيب:Kind,شقي:Naughty,غامض:Mystery,مجنون:Crazy,عاقل:Wise,كريم:Generous,أصيل:Noble,جدع:Brave,شجاع:Bold,صادق:Honest,وفي:Loyal,حنين:Tender,رايق:Chill,تقيل:Cool,فخم:Luxury,راقي:Classy,شيك:Chic,مميز:Special,وحيد:Alone,حزين:Sad,سعيد:Happy,فرحان:Glad,زعلان:Upset,تعبان:Tired,نار:Fire,ميه:Water,هوا:Air,أرض:Earth,تلج:Ice,مطر:Rain,برق:Flash,رعد:Thunder,عاصفة:Storm,ريح:Wind,موج:Wave,نهر:River,جبل:Mountain,صحرا:Desert,غابة:Forest,شجرة:Tree,ورقة:Leaf,ندى:Dew,غيمة:Cloud,ليل:Night,نهار:Day,فجر:Dawn,غروب:Sunset,شروق:Sunrise,صيف:Summer,شتا:Winter,ربيع:Spring,خريف:Autumn,كوكب:Planet,مجرة:Galaxy,دهب:Gold,فضة:Silver,ماس:Diamond,لؤلؤ:Pearl,ياقوت:Ruby,زمرد:Emerald,كنز:Treasure,تاج:Crown,سيف:Sword,درع:Shield,سهم:Arrow,مفتاح:Key,قفل:Lock,باب:Door,شباك:Window,بيت:Home,قصر:Palace,قلعة:Castle,مدينة:City,شارع:Street,طريق:Road,سفر:Travel,طيارة:Plane,عربية:Car,موتوسيكل:Moto,مركب:Boat,قطر:Train,صاروخ:Rocket,سفينة:Ship,عجلة:Bike,أب:Dad,أم:Mom,أخ:Bro,أخت:Sis,صاحب:Friend,صاحبة:Bestie,عيلة:Family,ابن:Son,بنت:Girl,ولد:Boy,جد:Grandpa,جدة:Granny,خال:Uncle,خالة:Auntie,عريس:Groom,عروسة:Bride,حبيبي:Darling,حبيبتي:Sweetheart,رفيق:Buddy,شريك:Partner,جار:Neighbor,ضيف:Guest,طفل:Child,بيبي:Baby,توأم:Twin,زوج:Husband,زوجة:Wife,ناس:People,شلة:Squad,فريق:Team,سلام:Peace,حرب:War,نصر:Victory,فوز:Win,تحدي:Challenge,قوة:Force,عزة:Pride,كرامة:Dignity,هيبة:Prestige,شرف:Honor,مجد:Glory,نجاح:Success,طموح:Ambition,إرادة:Will,صبر:Patience,إيمان:Faith,دعاء:Prayer,رحمة:Mercy,خير:Good,نور:Light,ضلمة:Dark,ظل:Shadow,سر:Secret,حقيقة:Truth,خيال:Fantasy,ذكرى:Memory,وعد:Promise,أمان:Safety,حرية:Freedom,عدل:Justice,فرح:Joy,ضحكة:Laugh,ابتسامة:Smile,دمعة:Tear,شوق:Longing,حنان:Warmth,غرام:Romance,هيام:Adore,إعجاب:Crush,غيرة:Jealousy,وحشة:Missing,لقاء:Meeting,وداع:Goodbye,انتظار:Waiting,راحة:Comfort,سعادة:Bliss,حزن:Sorrow,خوف:Fear,دهشة:Wonder,رضا:Content,تفاؤل:Optimism,هدوء:Quiet,جنون:Madness,عقل:Mind,فكر:Thought,إحساس:Feeling,نبض:Pulse,نفس:Breath,عين:Eye,إيد:Hand,كورة:Ball,هدف:Goal,ملعب:Stadium,حارس:Keeper,لعبة:Game,لاعب:Player,سباق:Race,كاس:Cup,ميدالية:Medal,مدرب:Coach,موسيقى:Music,أغنية:Song,لحن:Melody,ناي:Flute,عود:Oud,طبلة:Drum,جيتار:Guitar,بيانو:Piano,رقص:Dance,رسم:Drawing,صورة:Photo,كاميرا:Camera,فيلم:Movie,مسرح:Theater,كتاب:Book,قلم:Pen,ورق:Paper,حبر:Ink,قصة:Story,رواية:Novel,قهوة:Coffee,شاي:Tea,لبن:Milk,عسل:Honey,سكر:Sugar,ملح:Salt,عيش:Bread,تفاح:Apple,موز:Banana,مانجا:Mango,فراولة:Strawberry,بطيخ:Watermelon,عنب:Grape,برتقال:Orange,ليمون:Lemon,رمان:Pomegranate,تمر:Dates,خوخ:Peach,كريز:Cherry,أناناس:Pineapple,شوكولاتة:Chocolate,كيكة:Cake,بيتزا:Pizza,برجر:Burger,كشري:Koshary,فول:Foul,طعمية:Falafel,ملوخية:Molokhia,محشي:Mahshi,كنافة:Konafa,أحمر:Red,أزرق:Blue,أخضر:Green,أصفر:Yellow,أسود:Black,أبيض:White,وردي:Pink,بنفسجي:Purple,رمادي:Gray,بني:Brown,مصر:Egypt,القاهرة:Cairo,إسكندرية:Alex,النيل:Nile,هرم:Pyramid,فرعون:Pharaoh,صعيدي:Saidi,سينا:Sinai,أسوان:Aswan,الأقصر:Luxor,عرب:Arab,شرق:East,غرب:West,شمال:North,جنوب:South,موبايل:Mobile,نت:Net,كود:Code,هاكر:Hacker,روبوت:Robot,برنامج:App,شاشة:Screen,رسالة:Message,مكالمة:Call,أدمن:Admin,صباح:Morning,مساء:Evening,عيد:Eid,رمضان:Ramadan,هدية:Gift,حفلة:Party,شمعة:Candle,بالونة:Balloon,مفاجأة:Surprise,مبروك:Congrats,يلا:Yalla,تمام:Okay,أكيد:Sure,خلاص:Done,أهلا:Hello,شكرا:Thanks,آسف:Sorry,برافو:Bravo,عظمة:Great,روعة:Amazing,عمر:Life,زمن:Time,دنيا:World,حظ:Luck,نصيب:Fate,قدر:Destiny,بداية:Start,نهاية:End,أول:First,آخر:Last,نمرود:Nimrod,عملاق:Giant,سيد:Sir,ريس:Rayes,كينج:Kingo,خبير:Expert,رائد:Pioneer,حكيم:Sage,نبيل:Gentle,شهم:Gallant,مبدع:Creator,عبقري:Genius,موهوب:Gifted,محترف:Pro,مغامر:Adventurer,رحالة:Nomad,بحار:Sailor,فلاح:Farmer,طباخ:Chef,رسام:Painter,مغني:Singer,ممثل:Actor,مصور:Shooter,مبرمج:Coder,محامي:Lawyer,قاضي:Judge,ظابط:Officer,عسكري:Soldier,نجار:Carpenter,حداد:Smith,فيل:Elephant,زرافة:Giraffe,قرد:Monkey,أرنب:Rabbit,سلحفاة:Turtle,حوت:Whale,قرش:Shark,دولفين:Dolphin,بطريق:Penguin,بومة:Owl,غراب:Crow,حمامة:Dove,عصفور:Birdie,ببغاء:Parrot,طاووس:Peacock,نحلة:Bee,نملة:Ant,عقرب:Scorpion,حية:Snake,تمساح:Croc,جمل:Camel,ضبع:Hyena,كلب:Dog,خروف:Sheep,ياسمين:Jasmine,فل:Fol,ريحان:Basil,نعناع:Mint,نخلة:Palm,زيتون:Olive,صبار:Cactus,لوتس:Lotus,نرجس:Narcissus,بنفسج:Violet,ثقة:Trust,احترام:Respect,وفاء:Fidelity,إخلاص:Devotion,تواضع:Humble,حكمة:Wisdom,شجاعة:Courage,كرم:Bounty,أدب:Manners,ذوق:Taste,جمال:Beauty,أناقة:Elegance,بساطة:Simple,براءة:Innocence,رقة:Grace,دلع:Dalaa,هزار:Fun,لمة:Gathering,عشرة:Bond,أصل:Roots,إعصار:Cyclone,بركان:Volcano,زلزال:Quake,شلال:Waterfall,جزيرة:Island,واحة:Oasis,وادي:Valley,شاطئ:Beach,رمل:Sand,صخر:Rock,حجر:Stone,حديد:Iron,نحاس:Copper,كريستال:Crystal,مرجان:Coral,ساعة:Clock,مراية:Mirror,نضارة:Glasses,خاتم:Ring,عقد:Necklace,عطر:Perfume,فستان:Dress,بدلة:Suit,جزمة:Shoes,شنطة:Bag,طاقية:Cap,كرسي:Chair,سرير:Bed,فانوس:Lantern,مصباح:Lamp,علم:Flag,خريطة:Map,بوصلة:Compass,جرس:Bell,مظلة:Umbrella,مدرسة:School,جامعة:College,مكتب:Office,مصنع:Factory,سوق:Market,كافيه:Cafe,مطعم:Restaurant,جنينة:Garden,مينا:Harbor,مطار:Airport,رايح:Rayeh,جاي:Gay,سند:Support,ضهر:Backbone,عزوة:Clan,نخوة:Chivalry,مروءة:Virtue,سخاء:Giving,ونس:Company,طمأنينة:Calmness,بهجة:Delight,نشوة:Thrill,إلهام:Muse,شغف:Zeal,عزيمة:Grit,إصرار:Persist,تألق:Shine,إبداع:Create,فخر:Proud,عظيم:Grand,ملهم:Inspire,متفائل:Hopeful,مبتسم:Smiley,محبوب:Beloved,غالي:Precious,نادر:Rare,ثمين:Valuable,خالد:Eternal,مشرق:Bright,صافي:Pure
+          EOF
           mkdir -p $M/res/drawable
           echo '<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108"><path android:fillColor="#6B2FD6" android:pathData="M0,0h108v108h-108z"/><path android:fillColor="#FFFFFF" android:pathData="M18,32h72v44h-72z"/><path android:fillColor="#6B2FD6" android:pathData="M25,39h10v9h-10zM41,39h10v9h-10zM57,39h10v9h-10zM73,39h10v9h-10zM25,52h10v9h-10zM41,52h10v9h-10zM57,52h10v9h-10zM73,52h10v9h-10zM34,65h40v6h-40z"/></vector>' > $M/res/drawable/icon.xml
+          echo "$SIGNING_KEY" | base64 -d > kb/app/key.jks
           cat > kb/settings.gradle <<'EOF'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
           dependencyResolutionManagement { repositories { google(); mavenCentral() } }
@@ -30,7 +36,10 @@ jobs:
           android {
             namespace 'com.abdo.kb'
             compileSdk 34
-            defaultConfig { applicationId 'com.abdo.kb'; minSdk 24; targetSdk 34; versionCode 9; versionName '9.0' }
+            lint { checkReleaseBuilds false }
+            signingConfigs { debug { storeFile file('key.jks'); storePassword 'acad07dd0b2b106d8f02fb38'; keyAlias 'abdo'; keyPassword 'acad07dd0b2b106d8f02fb38' } }
+            buildTypes { release { signingConfig signingConfigs.debug } }
+            defaultConfig { applicationId 'com.abdo.kb'; minSdk 24; targetSdk 34; versionCode 100 + (System.getenv('GITHUB_RUN_NUMBER') ?: '0').toInteger(); versionName '1.2' }
           }
           tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
           EOF
@@ -104,7 +113,21 @@ jobs:
               draw();
             }
             private void toast(String m) { Toast.makeText(this, m, Toast.LENGTH_SHORT).show(); }
-            private void draw() {
+            private void keep(String text) {
+                String all = getSharedPreferences("cfg", MODE_PRIVATE).getString("mine", "");
+                int count = 0;
+                for (String part : text.split("[,\\n]")) {
+                  java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(.+?)\\s+([A-Za-z]+)$").matcher(part.trim());
+                  if (!m.matches() || m.group(1).contains(":")) continue;
+                  String entry = m.group(1) + ":" + m.group(2) + ",";
+                  if (!all.contains(entry)) all = entry + all;
+                  count++;
+                }
+                if (count == 0) { toast("اكتبها كده: نجم Negm"); return; }
+                getSharedPreferences("cfg", MODE_PRIVATE).edit().putString("mine", all).apply();
+                toast("اتحفظ");
+              }
+              private void draw() {
               ios = get("ios", false);
               glass = get("glass", true);
               l = new LinearLayout(this);
@@ -128,6 +151,21 @@ jobs:
               button("صف الأرقام", get("numbers", false), v -> save("numbers", !get("numbers", false)));
               int size = getSharedPreferences("cfg", MODE_PRIVATE).getInt("size", 0);
               button("ارتفاع اللوحة: " + (size < 0 ? "صغير" : size > 0 ? "كبير" : "عادي"), false, v -> { getSharedPreferences("cfg", MODE_PRIVATE).edit().putInt("size", size < 0 ? 0 : size > 0 ? -6 : 6).apply(); draw(); });
+              EditText word = new EditText(this);
+              word.setHint("أضف كلمة: نجم Negm");
+              word.setTextColor(ios ? 0xFF000000 : 0xFFFFFFFF);
+              word.setHintTextColor(0xFF888888);
+              word.setBackground(box(ios ? 0xFFFFFFFF : 0x26FFFFFF));
+              word.setPadding(dp(14), dp(14), dp(14), dp(14));
+              add(word);
+              button("حفظ الكلمة", false, v -> keep(word.getText().toString()));
+              button("نسخ النسخة الاحتياطية", false, v -> {
+                String all = getSharedPreferences("cfg", MODE_PRIVATE).getString("mine", "").replace(':', ' ');
+                if (all.isEmpty()) { toast("مفيش كلمات محفوظة"); return; }
+                ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("backup", all));
+                toast("اتنسخت، احفظها عندك");
+              });
+              button("استرجاع (الصق النسخة في خانة الكلمة)", false, v -> keep(word.getText().toString()));
               button("اختار صورة للخلفية", false, v -> startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*"), 2));
               button("امسح الخلفية", false, v -> { new File(getFilesDir(), "bg.jpg").delete(); draw(); });
               EditText e = new EditText(this);
@@ -198,6 +236,18 @@ jobs:
           public class Keyboard extends InputMethodService {
             private LinearLayout root;
             private boolean ios, glass = true;
+            private android.graphics.Bitmap cachedPic;
+            private long cachedTime;
+            private String[] cachedWords;
+            private String drawn = "";
+            private String signature() {
+              return getSharedPreferences("cfg", MODE_PRIVATE).getAll() + " " + new File(getFilesDir(), "bg.jpg").lastModified();
+            }
+            @Override public void onCreate() {
+              super.onCreate();
+              if (getWindow().getWindow() != null) getWindow().getWindow().setWindowAnimations(0);
+            }
+            private final Runnable later = () -> suggest();
             private String mode = "ar";
             private boolean caps, fancy;
             private final Handler handler = new Handler(Looper.getMainLooper());
@@ -235,6 +285,7 @@ jobs:
               t.setTextSize(14);
             }
             private void tools() {
+              bar.setTag("tools");
               small("✨ زخرفة", 2, () -> go("words"));
               small(fancy ? "𝑨 ✓" : "𝑨", 1, () -> { fancy = !fancy; render(); });
               small("😀", 1, () -> go("emoji"));
@@ -246,6 +297,8 @@ jobs:
             }
             private void suggest() {
               if (bar == null) return;
+              if (current().isEmpty() && "tools".equals(bar.getTag())) return;
+              bar.setTag(null);
               bar.removeAllViews();
               String w = current();
               if (secret || w.isEmpty() || !(mode.equals("ar") || mode.equals("en"))) { tools(); return; }
@@ -300,7 +353,8 @@ jobs:
             }
             @Override public void onUpdateSelection(int a, int b, int c, int d, int e, int f) {
               super.onUpdateSelection(a, b, c, d, e, f);
-              suggest();
+              handler.removeCallbacks(later);
+              handler.postDelayed(later, 120);
             }
             private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
             private void type(String s) {
@@ -351,6 +405,13 @@ jobs:
               parent.addView(r);
               return r;
             }
+            private void instant(TextView t) {
+              t.setOnTouchListener((v, e) -> {
+                if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { v.setPressed(true); v.performClick(); }
+                else if (e.getActionMasked() == MotionEvent.ACTION_UP || e.getActionMasked() == MotionEvent.ACTION_CANCEL) v.setPressed(false);
+                return true;
+              });
+            }
             private void letters(LinearLayout r, String[] keys) {
               for (String k : keys) {
                 String s = caps && mode.equals("en") ? k.toUpperCase(java.util.Locale.ROOT) : k;
@@ -359,6 +420,7 @@ jobs:
                   if (caps) { caps = false; render(); }
                 });
                 String alt = alternates(s);
+                if (alt == null) instant(t);
                 if (alt != null) t.setOnLongClickListener(v -> { bar.removeAllViews(); for (String x : split(alt)) small(x, 1, () -> { type(x); suggest(); }); return true; });
               }
             }
@@ -411,7 +473,8 @@ jobs:
             private String[] words() {
               try (BufferedReader r = new BufferedReader(new InputStreamReader(getAssets().open("words.txt"), "UTF-8"))) {
                 java.util.List<String> out = new java.util.ArrayList<>();
-                for (String item : r.readLine().split(",")) {
+                String mine = getSharedPreferences("cfg", MODE_PRIVATE).getString("mine", "");
+                for (String item : (mine + r.readLine()).split(",")) {
                   String[] p = item.split(":");
                   if (p.length != 2) continue;
                   String ar = p[0].startsWith("ال") ? p[0].substring(2) : p[0];
@@ -427,15 +490,20 @@ jobs:
               ios = cfg.getBoolean("ios", false);
               glass = cfg.getBoolean("glass", true);
               File photo = new File(getFilesDir(), "bg.jpg");
-              android.graphics.Bitmap pic = photo.exists() ? android.graphics.BitmapFactory.decodeFile(photo.getPath()) : null;
+              if (photo.lastModified() != cachedTime) {
+                cachedTime = photo.lastModified();
+                cachedPic = photo.exists() ? android.graphics.BitmapFactory.decodeFile(photo.getPath()) : null;
+              }
+              android.graphics.Bitmap pic = cachedPic;
               if (pic != null) root.setBackground(new Photo(pic));
               else root.setBackgroundColor(ios ? 0xFFD1D4DB : 0xFF140C2A);
               root.removeAllViews();
+              drawn = signature();
               bar = row(root);
               suggest();
               if (mode.equals("clip")) clipboard();
               else if (mode.equals("stickers")) stickers();
-              else if (mode.equals("words")) panel(words(), 2);
+              else if (mode.equals("words")) { if (cachedWords == null) cachedWords = words(); panel(cachedWords, 2); }
               else if (mode.equals("emoji")) emoji();
               else {
                 if (mode.equals("sym")) {
@@ -466,7 +534,7 @@ jobs:
               key(b, mode.equals("sym") ? "أبج" : "؟123", 1.5f, () -> go(mode.equals("sym") ? "ar" : "sym"));
               key(b, ar ? "🌐 EN" : "🌐 ع", 1.5f, () -> go(ar ? "en" : "ar"));
               key(b, ar ? "،" : ",", 1, () -> { learn(); type(ar ? "،" : ","); });
-              key(b, ar ? "العربية" : "space", 4, () -> { learn(); type(" "); });
+              instant(key(b, ar ? "العربية" : "space", 4, () -> { learn(); type(" "); }));
               key(b, ".", 1, () -> { learn(); type("."); });
               key(b, "⏎", 1.5f, () -> { learn(); sendKeyChar('\n'); });
             }
@@ -655,7 +723,7 @@ jobs:
               secret = (c == InputType.TYPE_CLASS_TEXT && (v == InputType.TYPE_TEXT_VARIATION_PASSWORD || v == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD || v == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)) || (c == InputType.TYPE_CLASS_NUMBER && v == InputType.TYPE_NUMBER_VARIATION_PASSWORD);
               suggest();
               if (c == InputType.TYPE_CLASS_NUMBER || c == InputType.TYPE_CLASS_PHONE) go("sym");
-              else render();
+              else if (!signature().equals(drawn) || !(mode.equals("ar") || mode.equals("en") || mode.equals("sym"))) { cachedWords = null; render(); }
             }
             @Override public void onFinishInputView(boolean finishing) {
               stop();
@@ -665,8 +733,8 @@ jobs:
           }
           EOF
       - name: Build
-        run: gradle -p kb assembleDebug
+        run: gradle -p kb assembleRelease
       - uses: actions/upload-artifact@v4
         with:
           name: abdo-keyboard
-          path: kb/app/build/outputs/apk/debug/app-debug.apk
+          path: kb/app/build/outputs/apk/release/app-release.apk
