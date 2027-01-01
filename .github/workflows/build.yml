@@ -25,7 +25,12 @@ jobs:
           EOF
           mkdir -p $M/res/drawable
           echo '<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108"><path android:fillColor="#6B2FD6" android:pathData="M0,0h108v108h-108z"/><path android:fillColor="#FFFFFF" android:pathData="M18,32h72v44h-72z"/><path android:fillColor="#6B2FD6" android:pathData="M25,39h10v9h-10zM41,39h10v9h-10zM57,39h10v9h-10zM73,39h10v9h-10zM25,52h10v9h-10zM41,52h10v9h-10zM57,52h10v9h-10zM73,52h10v9h-10zM34,65h40v6h-40z"/></vector>' > $M/res/drawable/icon.xml
-          echo "$SIGNING_KEY" | base64 -d > kb/app/key.jks
+          mkdir -p kb/app
+          printf '%s' "$SIGNING_KEY" | tr -cd 'A-Za-z0-9+/=' > key.b64
+          echo "KEY LENGTH: $(wc -c < key.b64) (expected 3420)"
+          base64 -d key.b64 > kb/app/key.jks || true
+          echo "1e4815f7c2046d3e7f59f36b34f5d8cd64c85e4fc917e4e06e31f7bf6929faf0  kb/app/key.jks" | sha256sum -c - || { echo "::error::WRONG SIGNING_KEY, length $(wc -c < key.b64), expected 3420"; exit 1; }
+          rm key.b64
           cat > kb/settings.gradle <<'EOF'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
           dependencyResolutionManagement { repositories { google(); mavenCentral() } }
